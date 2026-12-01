@@ -18,6 +18,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 import sqlite3
+from tempfile import NamedTemporaryFile
 from urllib.request import urlretrieve
 import zipfile
 
@@ -38,7 +39,6 @@ USECOLS = ["ride_id", "started_at", "ended_at", "member_casual"]
 STUDY_START = pd.Timestamp("2024-01-01")
 STUDY_END = pd.Timestamp("2024-12-31")
 LOCAL_TZ = "America/New_York"
-SPRING_GAP_HOUR = pd.Timestamp("2024-03-10 02:00")  # naive local hour that never occurred
 FALL_REPEAT_HOUR = pd.Timestamp("2024-11-03 01:00")  # naive local hour that occurred twice
 
 
@@ -85,7 +85,8 @@ def _counter_frame(counter: Counter, value_name: str) -> pd.DataFrame:
 
 
 def aggregate_trips(
-    paths: list[Path], chunksize: int = 200_000, hourly: bool = False
+    paths: list[Path], chunksize: int = 200_000, hourly: bool = False,
+    *, study_start=STUDY_START, study_end=STUDY_END, repeat_hour=FALL_REPEAT_HOUR,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, dict]:
     """Stream and clean all trip CSVs, returning daily data and live audits.
 
@@ -111,8 +112,8 @@ def aggregate_trips(
     inventory_rows: list[dict] = []
 
     PROCESSED.mkdir(parents=True, exist_ok=True)
-    sqlite_path = PROCESSED / ".ride_ids.sqlite"
-    sqlite_path.unlink(missing_ok=True)
+    with NamedTemporaryFile(dir=PROCESSED, suffix=".sqlite", delete=False) as scratch:
+        sqlite_path = Path(scratch.name)
     connection = sqlite3.connect(sqlite_path)
     connection.execute("PRAGMA journal_mode=OFF")
     connection.execute("PRAGMA synchronous=OFF")
@@ -171,7 +172,7 @@ def aggregate_trips(
 
                             naive = chunk.dropna(subset=["started_at"]).copy()
                             naive["date"] = naive["started_at"].dt.normalize()
-                            naive = naive[naive["date"].between(STUDY_START, STUDY_END)]
+                            naive = naive[naive["date"].between(study_start, study_end)]
                             naive_start_counts.update(
                                 naive["date"].dt.strftime("%Y-%m-%d").value_counts().to_dict()
                             )
@@ -186,18 +187,18 @@ def aggregate_trips(
                                 start_hour = bad["started_at"].dt.floor("h")
                                 end_hour = bad["ended_at"].dt.floor("h")
                                 dst_audit["nonpositive_duration_total"] += nonpositive_duration
-                                dst_audit["nonpositive_on_2024_11_03"] += int(
+                                dst_audit[f"nonpositive_on_{repeat_hour:%Y_%m_%d}"] += int(
                                     bad["started_at"].dt.normalize().eq(
-                                        FALL_REPEAT_HOUR.normalize()
+                                        repeat_hour.normalize()
                                     ).sum()
                                 )
                                 dst_audit["nonpositive_within_repeated_0100_hour"] += int(
-                                    (start_hour.eq(FALL_REPEAT_HOUR) & end_hour.eq(FALL_REPEAT_HOUR)).sum()
+                                    (start_hour.eq(repeat_hour) & end_hour.eq(repeat_hour)).sum()
                                 )
                                 # A plausible clock-change ride: ends < 1 h "before" it starts.
                                 dst_audit["nonpositive_explained_by_one_hour_shift"] += int(
                                     (
-                                        start_hour.eq(FALL_REPEAT_HOUR)
+                                        start_hour.eq(repeat_hour)
                                         & (bad["ended_at"] + pd.Timedelta(hours=1) > bad["started_at"])
                                     ).sum()
                                 )
@@ -206,10 +207,10 @@ def aggregate_trips(
                             ].copy()
                             candidate["date"] = candidate["started_at"].dt.normalize()
                             out_of_window = int(
-                                (~candidate["date"].between(STUDY_START, STUDY_END)).sum()
+                                (~candidate["date"].between(study_start, study_end)).sum()
                             )
                             candidate = candidate[
-                                candidate["date"].between(STUDY_START, STUDY_END)
+                                candidate["date"].between(study_start, study_end)
                             ].copy()
                             before_within = len(candidate)
                             candidate = candidate.drop_duplicates(
@@ -253,7 +254,7 @@ def aggregate_trips(
                             )
                             end_dates = candidate["ended_at"].dt.normalize()
                             end_dates = end_dates[
-                                end_dates.between(STUDY_START, STUDY_END)
+                                end_dates.between(study_start, study_end)
                             ].dt.strftime("%Y-%m-%d")
                             end_date_counts.update(end_dates.value_counts().to_dict())
                             if hourly:
@@ -326,7 +327,7 @@ def aggregate_trips(
         daily["date"].dt.strftime("%Y-%m-%d").map(casuals).fillna(0).astype(int)
     )
 
-    alternatives = pd.DataFrame({"date": pd.date_range(STUDY_START, STUDY_END)})
+    alternatives = pd.DataFrame({"date": pd.date_range(study_start, study_end)})
     for label, values in (
         ("official_start_date_rides", counts),
         ("naive_start_date_rides", naive_start_counts),
@@ -355,16 +356,16 @@ def aggregate_trips(
 
 
 def build_hourly(
-    hourly_parts: dict, months: tuple[int, ...]
+    hourly_parts: dict, months: tuple[int, ...], year: int = 2024
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Place naive-local-hour counts on the elapsed-hour UTC grid of the study months.
 
     Returns the hourly bike table and a one-row DST/coverage audit. Hours inside
     the processed months with no valid ride start are true zeros; the two
-    elapsed hours that share the naive label 2024-11-03 01:00 are NaN.
+    elapsed hours that share the repeated local clock label are NaN.
     """
-    first = pd.Timestamp(f"2024-{min(months):02d}-01")
-    last = pd.Timestamp(f"2024-{max(months):02d}-01") + pd.offsets.MonthBegin()
+    first = pd.Timestamp(f"{year}-{min(months):02d}-01")
+    last = pd.Timestamp(f"{year}-{max(months):02d}-01") + pd.offsets.MonthBegin()
     utc = pd.date_range(
         first.tz_localize(LOCAL_TZ).tz_convert("UTC"),
         last.tz_localize(LOCAL_TZ).tz_convert("UTC"),
@@ -391,7 +392,7 @@ def build_hourly(
     ):
         table[column] = naive_key.map(counter).fillna(0).astype("Int64")
 
-    ambiguous = naive_key.eq(FALL_REPEAT_HOUR)
+    ambiguous = naive_key.duplicated(keep=False)
     table["dst_flag"] = "none"
     table.loc[ambiguous, "dst_flag"] = "fall_ambiguous"
     table.loc[ambiguous, ["hourly_rides", "member_rides", "casual_rides"]] = pd.NA
@@ -400,12 +401,16 @@ def build_hourly(
     off_grid = {
         hour: n for hour, n in hourly_parts["rides"].items() if hour not in grid_keys
     }
+    spring_gap_rides = sum(
+        n for key, n in off_grid.items()
+        if pd.isna(key.tz_localize(LOCAL_TZ, nonexistent="NaT", ambiguous=False))
+    )
     audit = {
         "grid_hours": len(table),
         "grid_unique_utc_keys": int(table["hour_start_utc"].nunique()),
         "fall_ambiguous_hours_set_missing": int(ambiguous.sum()),
-        "fall_ambiguous_combined_rides": int(hourly_parts["rides"].get(FALL_REPEAT_HOUR, 0)),
-        "spring_gap_ride_starts": int(hourly_parts["rides"].get(SPRING_GAP_HOUR, 0)),
+        "fall_ambiguous_combined_rides": sum(hourly_parts["rides"][key] for key in naive_key[ambiguous].unique()),
+        "spring_gap_ride_starts": spring_gap_rides,
         "rides_off_grid_total": int(sum(off_grid.values())),
         "zero_ride_hours": int(table["hourly_rides"].eq(0).sum()),
         **{k: int(v) for k, v in hourly_parts["dst_audit"].items()},
@@ -425,9 +430,11 @@ def reconcile_with_daily(
         hourly_table.groupby("date_local")["hourly_rides"].sum(min_count=1).astype("Int64")
     )
     grid_keys = set(hourly_table["hour_start_local"].dt.tz_localize(None))
+    local_hours = hourly_table["hour_start_local"].dt.tz_localize(None)
+    ambiguous_keys = set(local_hours[local_hours.duplicated(keep=False)])
     added = Counter()
     for hour, n in hourly_parts["rides"].items():
-        if hour not in grid_keys or hour == FALL_REPEAT_HOUR:
+        if hour not in grid_keys or hour in ambiguous_keys:
             added[hour.normalize()] += n
     result = daily[["date", "daily_rides"]].rename(columns={"date": "date_local"}).copy()
     result["hourly_sum"] = result["date_local"].map(by_date).fillna(0).astype(int)

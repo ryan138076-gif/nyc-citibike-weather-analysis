@@ -1,0 +1,69 @@
+{
+  "archives": {
+    "202309-citibike-tripdata.zip": {
+      "raw_rows": 3471148,
+      "kept_rows": 0
+    },
+    "202310-citibike-tripdata.zip": {
+      "raw_rows": 3725334,
+      "kept_rows": 3724075
+    },
+    "202311-citibike-tripdata.zip": {
+      "raw_rows": 2816976,
+      "kept_rows": 2816652
+    },
+    "202312-citibike-tripdata.zip": {
+      "raw_rows": 2204874,
+      "kept_rows": 2204874
+    },
+    "202401-citibike-tripdata.zip": {
+      "raw_rows": 1888085,
+      "kept_rows": 410
+    }
+  },
+  "daily_totals_reconciled": 92,
+  "dst": {
+    "grid_hours": 2209,
+    "grid_unique_utc_keys": 2209,
+    "fall_ambiguous_hours_set_missing": 2,
+    "fall_ambiguous_combined_rides": 2597,
+    "spring_gap_ride_starts": 0,
+    "rides_off_grid_total": 0,
+    "zero_ride_hours": 0,
+    "valid_cross_midnight_rides": 42323,
+    "nonpositive_duration_total": 324,
+    "nonpositive_on_2023_11_05": 324,
+    "nonpositive_within_repeated_0100_hour": 324,
+    "nonpositive_explained_by_one_hour_shift": 324
+  },
+  "weather_including_two_lookback_hours": {
+    "lcd_raw_rows": 2919,
+    "lcd_routine_reports": 2256,
+    "lcd_duplicate_routine_hours": 4,
+    "lcd_hours_with_routine_report": 2207,
+    "lcd_hours_missing_precip": 4,
+    "lcd_hours_missing_temp": 5,
+    "lcd_trace_hours": 96,
+    "lcd_suspect_hours": 7
+  },
+  "monthly_coverage": {
+    "10": {
+      "hours": 744,
+      "eligible": 743,
+      "missing_target": 0,
+      "missing_lag": 1
+    },
+    "11": {
+      "hours": 721,
+      "eligible": 716,
+      "missing_target": 2,
+      "missing_lag": 3
+    },
+    "12": {
+      "hours": 744,
+      "eligible": 743,
+      "missing_target": 0,
+      "missing_lag": 1
+    }
+  }
+}

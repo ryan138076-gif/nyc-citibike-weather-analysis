@@ -2,9 +2,9 @@
 
 - **Project** · Weather and Hourly NYC Citi Bike Ridership
 - **Group** · Group 11 — Yanran Chen (`yanranc`), Hanyang Liu (`hanyliu`)
-- **Version** · 1.0 · December 1, 2026
+- **Version** · 1.2 · December 1, 2026
 - **Deadline** · Wednesday, December 2, 2026, before **3:30 p.m. Eastern time**
-- **Status** · Design agreed. The 2024 hourly inputs are ready. Model fitting and the 2023 data check are pending.
+- **Status** · 2024 model selection, holdout evaluation and interpretation are complete. The 2023 Q4 input passed validation and the frozen-model backtest is complete. The summary and three decision-log entries are complete. The standalone notebook ran from a clean directory and the final HTML export is ready.
 
 ## 1. Objective and scope
 
@@ -20,8 +20,8 @@ The core deliverable is a reproducible **2024 time-ordered evaluation** of a cal
 |---|---|---|
 | [M2 notebook](../SI618_M2_Group_11.py) and [development plan](M2_DEVELOPMENT_PLAN.md) | Prior findings, cleaning rules, station and timestamp conventions | Available |
 | [2024 merged hourly table](../data/processed/hourly_bike_weather_2024.csv) and [validation audit](../data/processed/hourly_validation.csv) | Development and primary test data | 8,784 UTC-hour rows. All 16 M2 pipeline gates passed. |
-| [Ride pipeline](../src/pipeline.py), [weather ingestion](../src/fetch_hourly_weather.py) and [hourly merge and validation](../src/validate_hourly.py) | Reuse the trip rules and NOAA LCD alignment for 2023 | The hourly scripts currently use 2024-specific dates and filenames. |
-| NYC Citi Bike trip archives and Central Park NOAA LCD hourly records for 2023 Q4 | Earlier-year evaluation on the same season as the primary test | Retrieve and validate. Match the NYC series, station, units and hour convention used in 2024. |
+| [Ride pipeline](../src/pipeline.py), [weather ingestion](../src/fetch_hourly_weather.py) and [hourly merge and validation](../src/validate_hourly.py) | Reuse the trip rules and NOAA LCD alignment for 2023 | The 2023 builder reuses the M2 cleaning and NOAA parsing functions with a Q4 date window. |
+| NYC Citi Bike trip archives and Central Park NOAA LCD hourly records for 2023 Q4 | Earlier-year evaluation on the same season as the primary test | The validated hourly table covers 2,209 elapsed hours, with 2,202 eligible for scoring. |
 
 In the current M2 table, 8,736 hours have a ride count, same-hour rain and same-hour temperature. Of those, 2,175 are in Q4, including 159 rainy hours and 38 rainy weekend hours under the M2 rain rule. These are data-planning counts. Recompute M3 sample sizes after shifting weather features and applying the final inclusion rules.
 
@@ -56,6 +56,10 @@ Build weather lags on the complete UTC grid before filtering rows. Use an exact 
 Read the existing 2024 hourly table and verify its provenance from the M2 ride aggregation and NOAA LCD merge. Check the key uniqueness, expected 8,784-hour grid, numeric units, timezone and two unknown ride counts during the repeated fall hour. Record the source file fingerprint and the row counts before and after creating lagged features.
 
 ### 5.2 Earlier-year dataset
+
+**Source check.** The official [2023 Citi Bike archive](https://s3.amazonaws.com/tripdata/2023-citibike-tripdata.zip) is 1,602,415,356 bytes and contains separate monthly ZIPs, including September through December. The sampled October CSV contains the four ride fields required by the existing aggregator. A [NOAA LCD request for station 72505394728](https://www.ncei.noaa.gov/access/services/data/v1?dataset=local-climatological-data&stations=72505394728&startDate=2023-09-30&endDate=2024-01-01&dataTypes=HourlyPrecipitation,HourlyDryBulbTemperature,REPORT_TYPE&format=csv) included weather before the Q4 boundary. Applying the M2 LCD parsing and a two-hour UTC lag yielded both weather features for **2,204 of 2,209 elapsed Q4 hours** before checking ride targets.
+
+**Completed backtest.** The [rebuild script](../src/build_2023_backtest.py) produced the [hourly table](../data/processed/hourly_bike_weather_2023_q4.csv) and [archive, DST and monthly coverage audit](../data/processed/backtest_2023_q4_audit.json). All 92 daily totals reconciled, including 410 eligible trip starts recovered from the January 2024 archive. The frozen weather forest scored 854.2 MAE versus 1,407.6 for the calendar baseline on 2,202 common hours. Mean signed error changed from −807.3 on the 2024 holdout to +133.7 on the earlier quarter.
 
 1. Start with one 2023 month. Verify that the official NYC archives contain the input columns expected by `aggregate_trips`, inspect all ZIP members and confirm that NOAA's Central Park LCD fields and timestamps are compatible.
 2. Parameterize the existing hourly path for the study year and date range. Derive daylight-saving transitions from `America/New_York` and write year-specific raw weather, processed data and audits. Use the same deduplication, positive-duration and start-time rules. Check adjacent archives when needed for rides whose local start dates fall outside the archive's month. Request enough preceding weather hours to populate the lag at the Q4 boundary.
@@ -131,7 +135,9 @@ Both workstreams can start immediately. The 2024 notebook is the submission path
 
 Use the existing Python and marimo setup and add `scikit-learn` to `requirements.txt` and the M3 notebook's inline script dependencies. Record the tested environment. Follow the M1/M2 pattern for portability by embedding the compact, permitted hourly analysis inputs in the notebook, with documented provenance and a checksum. Verify execution from a clean directory containing only the notebook so the submitted pair can be checked without downloading the raw archives.
 
-Run from the project root once the notebook is ready.
+Verified with Python 3.13.5, marimo 0.25.2, NumPy 2.5.5, pandas 2.3.3, scikit-learn 1.9.1 and Matplotlib 3.11.2. A clean-directory export ran all 31 cells. The export contains all eight main headings, the two test results, 12 tables, and the predicted-versus-actual plot.
+
+To reproduce the export, run from the project root.
 
 ```bash
 uvx marimo export html --sandbox SI618_M3_Group_11.py -o SI618_M3_Group_11.html
@@ -146,8 +152,8 @@ Open the exported HTML. Check the input summary, baseline and model scores, plot
 - [ ] **Models (40).** Fit Ridge and random forest, tune on training folds only, and record the selected settings and their impact.
 - [ ] **Evaluation (40).** Score all models and baseline on common held-out rows, justify MAE, show the plot and examine errors.
 - [ ] **Answer (40).** Quantify performance and the contribution of prior weather, compare with M2 and describe the key limits.
-- [ ] **Summary of findings (10).** Write an approximately 200-word summary for the class with the comparison and the main limitation.
-- [ ] **Decision log (20).** Include three entries with four parts each and at least one consequence measured by running its alternative.
+- [x] **Summary of findings (10).** Write an approximately 200-word summary for the class with the comparison and the main limitation.
+- [x] **Decision log (20).** Include three entries with four parts each and at least one consequence measured by running its alternative.
 - [ ] Confirm the title, group details, required heading order, clean notebook execution and visual HTML check. Submit the two named files by **December 2 at 3:30 p.m. Eastern time**.
 
 ## 13. References

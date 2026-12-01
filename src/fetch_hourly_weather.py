@@ -110,7 +110,7 @@ def parse_lcd_precip(values: pd.Series) -> pd.DataFrame:
     return pd.DataFrame({"precip_mm": mm, "trace": trace, "suspect": suspect})
 
 
-def build_lcd(lcd_path: Path) -> tuple[pd.DataFrame, dict]:
+def build_lcd(lcd_path: Path, grid_hours: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     raw = pd.read_csv(lcd_path, dtype=str)
     raw["REPORT_TYPE"] = raw["REPORT_TYPE"].str.strip()
     routine = raw[raw["REPORT_TYPE"].eq("FM-15")].copy()
@@ -131,7 +131,7 @@ def build_lcd(lcd_path: Path) -> tuple[pd.DataFrame, dict]:
         .groupby("hour_start_utc", as_index=False)
         .last()[["hour_start_utc", "precip_mm", "trace", "suspect", "temp_c"]]
     )
-    grid = hour_grid().merge(hourly, on="hour_start_utc", how="left", validate="one_to_one")
+    grid = (hour_grid() if grid_hours is None else grid_hours).merge(hourly, on="hour_start_utc", how="left", validate="one_to_one")
     grid = grid.rename(
         columns={
             "precip_mm": "lcd_precip_mm",

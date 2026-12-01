@@ -4,3 +4,4 @@ matplotlib>=3.8,<4
 marimo>=0.13
 scipy>=1.13,<2
 statsmodels>=0.14,<1
+scikit-learn>=1.5,<2
