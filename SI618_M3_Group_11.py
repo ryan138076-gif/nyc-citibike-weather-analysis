@@ -714,8 +714,32 @@ def _(
 
 
 @app.cell
+def _(development, holdout_2024, np, predict_nonnegative, selected_model_params):
+    from sklearn.ensemble import RandomForestRegressor as _Forest
+
+    # Refit the weather forest's settings on other input sets, scored on the same test hours.
+    _calendar = ["local_hour", "local_weekday", "month_sin", "month_cos"]
+    _input_sets = {
+        "Calendar + temperature": _calendar + ["lagged_temperature_c"],
+        "Calendar + rain": _calendar + ["lagged_precipitation_mm"],
+        "Hour, weekday and weather": [
+            "local_hour", "local_weekday", "lagged_temperature_c", "lagged_precipitation_mm"
+        ],
+    }
+    _settings = selected_model_params[("Random forest", "Calendar + weather")]
+    forest_input_check = {}
+    for _name, _columns in _input_sets.items():
+        _forest = _Forest(n_estimators=200, random_state=618, n_jobs=2, **_settings).fit(
+            development[_columns], development["hourly_rides"]
+        )
+        _prediction = predict_nonnegative(_forest, holdout_2024[_columns])
+        forest_input_check[_name] = np.abs(_prediction - holdout_2024["hourly_rides"]).mean()
+    return (forest_input_check,)
+
+
+@app.cell
 def _(
-    error_by_weather_and_day, feature_importance_q4, holdout_scores, mo,
+    error_by_weather_and_day, feature_importance_q4, forest_input_check, holdout_scores, mo,
     preferred_label, preferred_model, weather_comparison_q4,
 ):
     _leader = feature_importance_q4.iloc[0]
@@ -745,10 +769,12 @@ def _(
             January–September, so the forest had never seen the October–December
             combinations of the two month features.
 
-            A separate check using the same forest settings and test hours found
-            an MAE of about **1,405** when we added only temperature to the calendar
-            and **2,177** when we added only rain. Keeping both weather inputs but
-            dropping the month features gave **1,237**. Temperature supplied the
+            A check using the same forest settings and test hours found an MAE of
+            **{forest_input_check['Calendar + temperature']:,.1f}** when we added
+            only temperature to the calendar and
+            **{forest_input_check['Calendar + rain']:,.1f}** when we added only rain.
+            Keeping both weather inputs but dropping the month features gave
+            **{forest_input_check['Hour, weekday and weather']:,.1f}**. Temperature supplied the
             larger gain and may help the forest recognize seasonal conditions.
             The comparison cannot distinguish seasonal information from the value
             of knowing how warm a particular hour was. Ridge gained

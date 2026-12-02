@@ -135,7 +135,7 @@ Both workstreams can start immediately. The 2024 notebook is the submission path
 
 Use the existing Python and marimo setup and add `scikit-learn` to `requirements.txt` and the M3 notebook's inline script dependencies. Record the tested environment. Follow the M1/M2 pattern for portability by embedding the compact, permitted hourly analysis inputs in the notebook, with documented provenance and a checksum. Verify execution from a clean directory containing only the notebook so the submitted pair can be checked without downloading the raw archives.
 
-Verified with Python 3.13.5, marimo 0.25.2, NumPy 2.5.5, pandas 2.3.3, scikit-learn 1.9.1 and Matplotlib 3.11.2. A clean-directory export ran all 31 cells. The export contains all eight main headings, the two test results, 12 tables, and the predicted-versus-actual plot.
+Verified with Python 3.13.5, marimo 0.25.2, NumPy 2.5.5, pandas 2.3.3, scikit-learn 1.9.1 and Matplotlib 3.11.2. A clean-directory export ran all 32 cells. The export contains all eight main headings, the two test results, 12 tables, and the predicted-versus-actual plot.
 
 To reproduce the export, run from the project root.
 
