@@ -475,8 +475,10 @@ def _(mo):
     forest on the same eligible hours in October–December 2024. Model settings
     and the preferred version came from January–September validation.
 
-    All errors are given in ride starts per hour. **MAE** measures the typical
-    size of the error. **RMSE** gives extra weight to large errors. **Mean signed
+    We chose **MAE** because it answers a practical question: how many ride
+    starts does a forecast miss per hour, on average? Each extra missed ride
+    carries the same weight, whether the forecast is high or low. **RMSE**
+    shows how much occasional large misses matter. **Mean signed
     error** is prediction minus actual, so a positive value indicates overall
     overprediction.
     """)
@@ -738,7 +740,21 @@ def _(
             2024 holdout. The weekly calendar rule averaged **{_baseline_mae:,.1f}**.
             Within {_weather_pair.name}, using the same settings, the calendar
             model scored **{_calendar_mae:,.1f}** and adding weather brought that
-            to **{_weather_mae:,.1f}**.
+            to **{_weather_mae:,.1f}**. That comparison starts from a calendar
+            forest that performed worse than the weekly rule. Training covered
+            January–September, so the forest had never seen the October–December
+            combinations of the two month features.
+
+            A separate check using the same forest settings and test hours found
+            an MAE of about **1,405** when we added only temperature to the calendar
+            and **2,177** when we added only rain. Keeping both weather inputs but
+            dropping the month features gave **1,237**. Temperature supplied the
+            larger gain and may help the forest recognize seasonal conditions.
+            The comparison cannot distinguish seasonal information from the value
+            of knowing how warm a particular hour was. Ridge gained
+            **{weather_comparison_q4.set_index('Model').loc['Ridge', 'MAE reduction']:,.1f}**
+            rides per hour in MAE from the same weather inputs. The size of the
+            gain therefore depends on how the model represents the calendar.
 
             ### Which inputs drove the predictions?
 
@@ -771,9 +787,11 @@ def _(
               **{_weekday['Mean signed error']:+,.1f}** on weekdays
               ({int(_weekday['Hours'])} hours) and
               **{_weekend['Mean signed error']:+,.1f}** on weekends
-              ({int(_weekend['Hours'])} hours). These numbers measure
-              prediction bias within rainy groups. Several hours can come
-              from the same storm.
+              ({int(_weekend['Hours'])} hours). The model overpredicted rides
+              on average in both groups, especially on rainy weekends. That
+              direction is consistent with M2's larger weekend rain drop,
+              though forecast errors alone cannot establish that relationship.
+              Several of the weekend hours may come from the same storm.
 
             These results describe one station and one quarter in 2024.
             They support using earlier weather as a predictor in this setup.
@@ -862,7 +880,8 @@ def _(backtest_scores, holdout_scores, mo, preferred_label):
 
     The hour and weekday mattered most. Of the two weather inputs, scrambling
     earlier temperatures hurt predictions more than scrambling earlier rainfall.
-    The two-hour gap also helps explain a large miss. On November 26, the earlier
+    Temperature may also carry seasonal information because the training data
+    ended in September. On November 26, the earlier
     report showed dry weather, but rain arrived during the morning commute and
     far fewer trips started than the model predicted.
 
@@ -921,7 +940,7 @@ def _(baseline_cv, mo, model_cv_grid, shuffled_baseline_mae, weather_comparison_
 
     **Evidence** · Across the same 2024 test hours, the calendar-only forest averaged {_weather['Calendar MAE']:,.1f} rides per hour of absolute error. Adding weather reduced this to {_weather['With weather MAE']:,.1f}.
 
-    **Consequence (run)** · Omitting both weather fields cost {_weather['MAE reduction']:,.1f} rides per hour in average accuracy. We retained both fields together. This comparison measures their combined contribution.
+    **Consequence (run)** · Adding both fields reduced MAE by {_weather['MAE reduction']:,.1f} rides per hour for this forest. We kept them both. The calendar forest struggled in months absent from training, and temperature may have helped it recover seasonal patterns. Ridge's smaller gain illustrates how strongly the estimate depends on the calendar model.
 
     ### 3. Choose the forest's minimum leaf size
 
