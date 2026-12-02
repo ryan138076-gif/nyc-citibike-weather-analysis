@@ -33,12 +33,14 @@ def _(mo):
     mo.md(r"""
     # Title and group
 
-    **Working title** · Predicting Hourly NYC Citi Bike Ridership with Calendar and Weather Data
+    **Working title:** Predicting Hourly NYC Citi Bike Ridership with Calendar and Weather Data
 
-    **Group 11**
+    **Group name:** Group 11
 
-    - Yanran Chen (`yanranc`)
-    - Hanyang Liu (`hanyliu`)
+    **Group members:**
+
+    - Yanran Chen — **uniqname:** yanranc
+    - Hanyang Liu — **uniqname:** hanyliu
     """)
     return
 
@@ -48,13 +50,13 @@ def _(mo):
     mo.md(r"""
     ## Response to feedback
 
-    The teaching team noted that our every-second-day M2 subset retained only
+    The M2 feedback noted that our every-second-day subset contained only
     **13 rainy hours, including 6 on weekends**. M3 keeps the hourly unit and
     reserves a contiguous quarter for evaluation. We report errors and
     sample counts for rainy weekday and weekend hours. Several hours can
     come from the same storm, so those rows can still be related.
 
-    The teaching team also encouraged testing on an earlier year. We also score the frozen
+    The feedback also supported our plan to test the models on an earlier year. We score the frozen
     models on October–December 2023 and report that comparison below. The primary
     2024 test uses October–December of the same year as development.
     """)
