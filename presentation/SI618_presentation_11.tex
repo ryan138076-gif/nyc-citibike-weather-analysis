@@ -1,0 +1,309 @@
+% SI 618 final presentation, Group 11
+% Compile with pdfLaTeX. The source is ASCII only. Output: SI618_presentation_11.pdf
+% Every number on these slides is taken from SI618_M3_Group_11.html
+% (the M2 rain effect on slide 2 is from SI618_M2_Group_11.html).
+
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.15}
+
+% ---------- palette: one accent, one companion, green for gains, red for misses
+\definecolor{ink}{RGB}{28,35,48}
+\definecolor{hair}{RGB}{214,219,226}
+\definecolor{accent}{RGB}{32,95,154}
+\definecolor{amber}{RGB}{196,128,48}
+\definecolor{gain}{RGB}{38,120,74}
+\definecolor{miss}{RGB}{176,58,52}
+
+% ---------- beamer look
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamerfont{frametitle}{size*={15}{18},series=\bfseries}
+
+\newcommand{\fs}[2]{\fontsize{#1}{#2}\selectfont}
+\newcommand{\sep}{\,$\cdot$\,}
+
+% Page number x/x, bottom right.
+\setbeamertemplate{footline}{%
+  \leavevmode
+  \hbox to \paperwidth{%
+    \hfill
+    {\fs{8}{10}\color{ink}\insertframenumber/\inserttotalframenumber}%
+    \hspace*{10mm}}%
+  \vskip 3mm}
+
+% Bottom strip: hairline and one takeaway sentence.
+\newcommand{\takeaway}[1]{%
+  \par\vskip 0pt plus 1filll\relax
+  \noindent\textcolor{hair}{\rule{\linewidth}{0.5pt}}\par
+  \vspace{1.5mm}%
+  \noindent{\fs{10}{13}\color{ink}#1\par}%
+  \vspace{1.5mm}}
+
+% ---------- shared TikZ text styles (all nodes are single lines at fixed points)
+\tikzset{
+  big/.style={anchor=base west,inner sep=0pt,font=\fs{14}{17}\bfseries,text=ink},
+  med/.style={anchor=base west,inner sep=0pt,font=\fs{10}{12}\bfseries,text=ink},
+  txt/.style={anchor=base west,inner sep=0pt,font=\fs{9}{11},text=ink},
+  sub/.style={anchor=base west,inner sep=0pt,font=\fs{9}{11},text=ink},
+  flow/.style={-{Latex[length=2.2mm,width=1.8mm]},line width=0.9pt,draw=accent},
+  link/.style={line width=0.9pt,draw=accent}
+}
+
+\begin{document}
+
+% =====================================================================
+% 1  Cover: research question
+% =====================================================================
+\begin{frame}[plain,t]
+  \vspace{15mm}
+  {\fs{8}{10}\bfseries\color{accent}SI 618\sep FINAL PROJECT\sep GROUP 11\par}
+  \vspace{6mm}
+  {\fs{27}{32}\bfseries\color{ink}Predicting hourly\\NYC Citi Bike ridership\par}
+  \vspace{7mm}
+  {\fs{14}{19}\color{ink}Does recent weather improve prediction
+beyond calendar information?\par}
+  \vskip 0pt plus 1filll\relax
+  \noindent\textcolor{hair}{\rule{\linewidth}{0.5pt}}\par
+  \vspace{2mm}
+  \noindent{\fs{10}{13}\color{ink}Yanran Chen\sep Hanyang Liu\par}
+  \vspace{8mm}
+\end{frame}
+
+% =====================================================================
+% 2  Data and prediction design: full-width process
+% =====================================================================
+\begin{frame}[t]{From 44 million trips to hourly predictions}
+  \vspace{2mm}
+  \noindent
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \useasboundingbox (0,0) rectangle (140,39);
+
+    % sources
+    \node[big] at (0,32.5) {44.3M};
+    \node[sub] at (0,28.3) {Citi Bike trips, 2024};
+    \node[big] at (0,19.5) {NOAA};
+    \node[sub] at (0,15.3) {Central Park weather};
+    \draw[link] (33,31) -- (36.5,31) -- (36.5,18) -- (33,18);
+    \draw[flow] (36.5,24.5) -- (42,24.5);
+
+    % merge
+    \node[big] at (44,23)   {8,784};
+    \node[sub] at (44,18.8) {hours in 2024};
+    \draw[flow] (72,24.5) -- (78,24.5);
+
+    % inputs
+    \node[med] at (80,32.5) {Time};
+    \node[sub] at (80,28.3) {hour, weekday, month};
+    \node[med] at (80,19.5) {Past weather};
+    \node[sub] at (80,15.3) {rain + temp, 2 h ago};
+    \draw[link] (113,31) -- (116.5,31) -- (116.5,18) -- (113,18);
+    \draw[flow] (116.5,24.5) -- (122,24.5);
+
+    % target
+    \node[big] at (124,23)   {Rides};
+    \node[sub] at (124,18.8) {that hour};
+
+    % time split, drawn to scale (9 months : 3 months)
+    \fill[accent!22] (0,6.2) rectangle (104.6,9.6);
+    \fill[accent]    (105.4,6.2) rectangle (140,9.6);
+    \node[txt] at (0,2.2) {\textbf{Jan--Sep 2024}\enspace train, 6,559 hours};
+    \node[txt,anchor=base east,text=accent] at (140,2.2)
+      {\textbf{Oct--Dec}\enspace test, 2,175 hours};
+  \end{tikzpicture}
+
+  \takeaway{In our data, rainy hours had \textbf{56.5\% fewer rides} than similar dry hours.}
+\end{frame}
+
+% =====================================================================
+% 3  One decision: chronological validation
+% =====================================================================
+\begin{frame}[t]{Our key decision: validate on later months}
+  \vspace{1mm}
+  \noindent
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \useasboundingbox (0,0) rectangle (140,23);
+
+    % month axis: nine cells of 13.3 mm starting at x = 20
+    \foreach \mon [count=\idx from 0] in {Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep}
+      \node[anchor=base,inner sep=0pt,font=\fs{9}{11},text=ink]
+        at ({26.65+13.3*\idx},20.3) {\mon};
+
+    % fold 1: train Jan-Mar, validate Apr-May
+    \node[txt] at (0,14.5) {Fold 1};
+    \fill[accent!22] (20,13.3)   rectangle (59.5,17.7);
+    \fill[accent]    (60.3,13.3) rectangle (86.5,17.7);
+    \node[anchor=base west,inner sep=0pt,font=\fs{8}{10},text=ink]   at (21.5,14.6) {train};
+    \node[anchor=base west,inner sep=0pt,font=\fs{8}{10},text=white] at (61.8,14.6) {validate};
+    \node[sub] at (89.5,14.5) {24-hour gap at each boundary};
+
+    % fold 2: train Jan-May, validate Jun-Jul
+    \node[txt] at (0,8.2) {Fold 2};
+    \fill[accent!22] (20,7)   rectangle (86.1,11.4);
+    \fill[accent]    (86.9,7) rectangle (113.1,11.4);
+
+    % fold 3: train Jan-Jul, validate Aug-Sep
+    \node[txt] at (0,1.9) {Fold 3};
+    \fill[accent!22] (20,0.7)    rectangle (112.7,5.1);
+    \fill[accent]    (113.5,0.7) rectangle (139.7,5.1);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begingroup
+  \setlength{\tabcolsep}{12pt}
+  \renewcommand{\arraystretch}{1.15}
+  \noindent
+  \begin{tabular}{@{}l r@{}}
+    \toprule
+    Weekly calendar baseline & Error (MAE, rides/hour) \\
+    \midrule
+    Random hours (other option) & 1,714.7 \\
+    Later months (our choice)   & \textbf{2,372.2} \\
+    \midrule
+    Difference & 657.6 \\
+    \bottomrule
+  \end{tabular}
+  \endgroup
+
+  \takeaway{We picked every model and setting using the later-month scores.}
+\end{frame}
+
+% =====================================================================
+% 4  Main finding: model performance
+% =====================================================================
+\begin{frame}[t]{Best model: 31.6\% less error than the baseline}
+  \vspace{2mm}
+  \begingroup
+  \setlength{\tabcolsep}{7pt}
+  \renewcommand{\arraystretch}{1.22}
+  \noindent
+  \begin{tabular}{@{}l rr rr@{}}
+    \toprule
+    Error (MAE, rides/hour) & \multicolumn{2}{c}{2024 Q4 forward test} & \multicolumn{2}{c@{}}{2023 Q4 retrospective} \\
+    \cmidrule(lr){2-3}\cmidrule(l){4-5}
+    Weather included? & No & Yes & No & Yes \\
+    \midrule
+    Weekly calendar baseline & 1,756.3 & ---     & 1,407.6 & ---   \\
+    Ridge           & 1,614.5 & 1,403.3 & 1,054.7 & 989.2 \\
+    Random forest   & 2,309.1 & \textcolor{gain}{\textbf{1,201.6}}
+                    & 1,281.2 & \textcolor{gain}{\textbf{854.2}} \\
+    \midrule
+    Best vs.\ baseline &      & \textcolor{gain}{\textbf{$-$31.6\%}}
+                       &      & \textcolor{gain}{\textbf{$-$39.3\%}} \\
+    \bottomrule
+  \end{tabular}
+  \endgroup
+
+  \takeaway{Adding weather lowered the error for both models, in both years.}
+\end{frame}
+
+% =====================================================================
+% 5  Main finding: what drove the predictions
+% =====================================================================
+\begin{frame}[t]{Hour and weekday matter most; temperature helps too}
+  \vspace{1mm}
+  \begin{center}
+      \begin{tikzpicture}
+        \begin{axis}[
+          xbar,
+          bar shift=0pt,
+          bar width=7mm,
+          scale only axis,
+          width=88mm,
+          height=40mm,
+          xmin=0, xmax=3100,
+          ymin=-0.6, ymax=3.6,
+          y dir=reverse,
+          ytick={0,1,2,3},
+          yticklabels={Hour and weekday,Temperature 2 h ago,Rain 2 h ago,Seasonal position},
+          yticklabel style={font=\fs{9}{11},text=ink},
+          xtick={0,1000,2000,3000},
+          scaled x ticks=false,
+          xticklabel style={font=\fs{9}{11},text=ink,/pgf/number format/1000 sep={,}},
+          xlabel={Increase in test MAE when shuffled (rides/hour)},
+          xlabel style={font=\fs{9}{11},text=ink},
+          axis x line*=bottom,
+          axis y line*=left,
+          axis line style={draw=hair},
+          tick style={draw=none},
+          xmajorgrids,
+          grid style={draw=hair},
+          point meta=x,
+          nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=1,1000 sep={,}]{\pgfplotspointmeta}},
+          nodes near coords align={horizontal},
+          every node near coord/.append style={font=\fs{9}{11}\bfseries,text=ink},
+          clip=false
+        ]
+          \addplot[fill=accent,draw=none] coordinates {(2395.5,0) (95.3,3)};
+          \addplot[fill=amber,draw=none]  coordinates {(892.5,1) (111.1,2)};
+        \end{axis}
+      \end{tikzpicture}
+
+      \par\vspace{1mm}
+      {\fs{9}{11}\color{ink}%
+       \textcolor{accent}{\rule{2mm}{2mm}}\enspace time inputs\qquad
+       \textcolor{amber}{\rule{2mm}{2mm}}\enspace weather inputs\par}
+  \end{center}
+
+  \takeaway{Note: training ended in September, so temperature may also tell the model the season.}
+\end{frame}
+
+% =====================================================================
+% 6  Limitation and takeaway
+% =====================================================================
+\begin{frame}[t]{Weather from 2 hours ago can miss sudden rain}
+  \vspace{2mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.60\textwidth}
+      \noindent
+      \begin{tikzpicture}[x=1mm,y=1mm]
+        \useasboundingbox (0,-1) rectangle (84,43);
+
+        \node[med] at (0,39.5) {Our biggest miss: Tuesday 26 Nov 2024};
+
+        % two-hour lag, New York local time
+        \draw[draw=ink!45,line width=0.8pt] (10,29) -- (62,29);
+        \fill[ink]  (10,29) circle (1.1);
+        \fill[miss] (62,29) circle (1.1);
+        \node[med,anchor=base]           at (10,32) {06:00 EST};
+        \node[med,anchor=base,text=miss] at (62,32) {08:00 EST};
+        \node[sub,anchor=base]           at (36,30.6) {2 hours};
+        \node[txt]           at (0,23.5)  {input report: \textbf{0 mm} rain};
+        \node[txt,text=miss] at (50,23.5) {target hour: \textbf{rainy}};
+
+        % predicted vs actual, bar lengths to scale (50 mm = 11,689 rides)
+        \node[txt] at (0,13.1) {Predicted};
+        \fill[miss!85] (17,11.4) rectangle (67,17.4);
+        \node[anchor=base west,inner sep=0pt,font=\fs{12}{14}\bfseries,text=ink] at (68.5,12.9) {11,689};
+
+        \node[txt] at (0,5.5) {Actual};
+        \fill[ink!70] (17,3.8) rectangle (31.6,9.8);
+        \node[anchor=base west,inner sep=0pt,font=\fs{12}{14}\bfseries,text=ink] at (33.1,5.3) {3,422};
+        \node[txt,text=miss] at (48,5.5) {overpredicted by \textbf{8,267}};
+
+        \node[sub] at (17,0) {rides in the 08:00 hour};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \vspace{2mm}
+      {\small In rainy hours, the model guessed too high on average: +394.7 rides/hour on
+       weekdays, +755.5 on weekends.\par}
+      \vspace{4mm}
+      {\small\color{accent}\textbf{Next:} use weather forecasts, and test other seasons.\par}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Yes, past weather helps, but it cannot see rain that has not started yet.}
+\end{frame}
+
+\end{document}
