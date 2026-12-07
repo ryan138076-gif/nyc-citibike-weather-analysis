@@ -140,7 +140,7 @@ beyond calendar information?\par}
         at ({26.65+13.3*\idx},20.3) {\mon};
 
     % fold 1: train Jan-Mar, validate Apr-May
-    \node[txt] at (0,14.5) {Round 1};
+    \node[txt] at (0,14.5) {Fold 1};
     \fill[accent!22] (20,13.3)   rectangle (59.5,17.7);
     \fill[accent]    (60.3,13.3) rectangle (86.5,17.7);
     \node[anchor=base west,inner sep=0pt,font=\fs{8}{10},text=ink]   at (21.5,14.6) {train};
@@ -148,12 +148,12 @@ beyond calendar information?\par}
     \node[sub] at (89.5,14.5) {24-hour gap at each boundary};
 
     % fold 2: train Jan-May, validate Jun-Jul
-    \node[txt] at (0,8.2) {Round 2};
+    \node[txt] at (0,8.2) {Fold 2};
     \fill[accent!22] (20,7)   rectangle (86.1,11.4);
     \fill[accent]    (86.9,7) rectangle (113.1,11.4);
 
     % fold 3: train Jan-Jul, validate Aug-Sep
-    \node[txt] at (0,1.9) {Round 3};
+    \node[txt] at (0,1.9) {Fold 3};
     \fill[accent!22] (20,0.7)    rectangle (112.7,5.1);
     \fill[accent]    (113.5,0.7) rectangle (139.7,5.1);
   \end{tikzpicture}
@@ -303,7 +303,7 @@ beyond calendar information?\par}
     \end{column}
   \end{columns}
 
-  \takeaway{Yes, past weather helps, but it cannot see rain that has not started yet}
+  \takeaway{Yes, past weather helps, but it cannot see rain that has not started yet.}
 \end{frame}
 
 \end{document}
